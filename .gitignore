@@ -1,0 +1,79 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+ENV/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# --- PyInstaller ---
+# Папки сборки и исполняемые файлы
+build/
+dist/
+*.spec
+# Временные папки PyInstaller
+_MEI*
+
+# --- Inno Setup ---
+installer_output/
+*.exe
+
+# --- Локальная база данных и временные файлы SQLite ---
+Energy.db
+Energy.db-journal
+Energy.db-wal
+Energy.db-shm
+*.db
+*.sqlite
+*.sqlite3
+
+# --- Локальные конфигурационные файлы (не должны попадать в сеть) ---
+config.json
+publisher_config.json
+local.json
+
+# --- Логи и бэкапы ---
+*.log
+*.bak
+*.tmp
+
+# --- Настройки IDE и редакторов ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.pydevproject
+.settings/
+
+# --- Операционные системы ---
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+._*
+
+# --- Исключения (что НЕ игнорировать) ---
+# Если вы хотите принудительно добавить какой-то файл, используйте "!"
+# !version.json
+# !energy_installer.iss
