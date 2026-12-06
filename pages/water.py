@@ -345,7 +345,7 @@ class WaterPageMixin:
             self.water_entries[key].delete(0, tk.END)
         self.water_month_cal.set_date(datetime.now())
         self.load_water_data()
-        messagebox.showinfo("Успех", f"Данные за {date_str} сохранены.")
+        self.show_success_dialog("Успех", f"Данные за {date_str} сохранены.")
 
     def edit_water_record(self):
         if not self.water_selected_date:
@@ -390,4 +390,4 @@ class WaterPageMixin:
             conn.commit()
             conn.close()
             self.load_water_data()
-            messagebox.showinfo("Успех", "Запись удалена.")
+            self.show_success_dialog("Успех", "Запись удалена.")

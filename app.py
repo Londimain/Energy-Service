@@ -335,6 +335,37 @@ class EnergyApp(ElectricityPageMixin, WaterPageMixin, GasPageMixin):
                 except Exception:
                     pass
 
+    def show_success_dialog(self, title, message):
+        top = tk.Toplevel(self.root)
+        top.title(title)
+        top.geometry("380x150")
+        top.configure(bg='#2b2b2b')
+        top.resizable(False, False)
+        set_app_icon(top)
+        top.transient(self.root)
+        top.grab_set()
+        
+        top.update_idletasks()
+        
+        # Получаем координаты и размеры главного окна программы
+        parent_x = self.root.winfo_rootx()
+        parent_y = self.root.winfo_rooty()
+        parent_w = self.root.winfo_width()
+        parent_h = self.root.winfo_height()
+        
+        # Вычисляем позицию для центрирования
+        x = parent_x + (parent_w // 2) - (380 // 2)
+        y = parent_y + (parent_h // 2) - (150 // 2)
+        
+        top.geometry(f'+{x}+{y}')
+        
+        tk.Label(top, text=message, bg='#2b2b2b', fg='#ffffff', font=('Segoe UI', 11), wraplength=340).pack(pady=(30, 20), expand=True)
+        
+        btn = ttk.Button(top, text="OK", style='Action.TButton', command=top.destroy, width=15)
+        btn.pack(pady=(0, 20))
+        
+        self.root.wait_window(top)
+
     def on_closing(self):
         dialog = ExitDialog(self.root)
         self.root.wait_window(dialog.top)

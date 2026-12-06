@@ -369,7 +369,7 @@ class ElectricityPageMixin:
             self.elec_entries[key].delete(0, tk.END)
         self.elec_month_cal.set_date(datetime.now())
         self.load_electricity_data()
-        messagebox.showinfo("Успех", f"Данные за {date_str} сохранены.")
+        self.show_success_dialog("Успех", f"Данные за {date_str} сохранены.")
 
     def edit_electricity_record(self):
         if not self.elec_selected_date:
@@ -414,4 +414,4 @@ class ElectricityPageMixin:
             conn.commit()
             conn.close()
             self.load_electricity_data()
-            messagebox.showinfo("Успех", "Запись удалена.")
+            self.show_success_dialog("Успех", "Запись удалена.")

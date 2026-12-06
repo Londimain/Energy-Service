@@ -4,6 +4,7 @@ from tkinter import ttk, messagebox
 from datetime import datetime
 
 from custom_calendar import CustomCalendar
+from config import load_config
 
 
 class GasPageMixin:
@@ -56,9 +57,9 @@ class GasPageMixin:
 
         tk.Label(input_container, text="Дата:", bg='#2b2b2b', fg='#ffffff',
                  font=('Segoe UI', font_label)).grid(row=0, column=0, padx=2, pady=2, sticky=tk.W)
+        
         self.gas_month_cal = CustomCalendar(input_container)
         self.gas_month_cal.grid(row=0, column=1, padx=2, pady=2, sticky=tk.W)
-        self.gas_month_cal.set_date(datetime.now())
 
         tk.Label(input_container, text="Показание (м³):", bg='#2b2b2b', fg='#ffffff',
                  font=('Segoe UI', font_label)).grid(row=1, column=0, padx=2, pady=2, sticky=tk.W)
@@ -66,15 +67,11 @@ class GasPageMixin:
         self.gas_reading_entry.grid(row=1, column=1, padx=2, pady=2, sticky=tk.W)
         self.gas_reading_entry.bind('<Return>', lambda e: self.add_gas_record())
 
-        tk.Label(input_container, text="Коэффициент пересчета (Гкал):", bg='#2b2b2b', fg='#ffffff',
-                 font=('Segoe UI', font_label)).grid(row=2, column=0, padx=2, pady=2, sticky=tk.W)
-        self.gas_coef_entry = ttk.Entry(input_container, width=12)
-        self.gas_coef_entry.insert(0, "0.185")
-        self.gas_coef_entry.grid(row=2, column=1, padx=2, pady=2, sticky=tk.W)
-        self.gas_coef_entry.bind('<Return>', lambda e: self.add_gas_record())
+        # Устанавливаем текущую дату
+        self.gas_month_cal.set_date(datetime.now())
 
         btn_frame = tk.Frame(input_container, bg='#2b2b2b')
-        btn_frame.grid(row=3, column=0, columnspan=2, pady=(10, 0))
+        btn_frame.grid(row=2, column=0, columnspan=2, pady=(10, 0))
 
         btn_width = 15
 
@@ -129,6 +126,40 @@ class GasPageMixin:
         self.gas_editing = False
         return page
 
+    def get_gas_coefficient_for_date(self, date_obj):
+        if not date_obj:
+            return ""
+        
+        try:
+            config = load_config()
+            ter_norms = config.get('ter_norms', {})
+            year_str = str(date_obj.year)
+            
+            # Определение квартала: 1-3 = 1, 4-6 = 2, 7-9 = 3, 10-12 = 4
+            quarter = str((date_obj.month - 1) // 3 + 1)
+            
+            if year_str in ter_norms and quarter in ter_norms[year_str]:
+                val = ter_norms[year_str][quarter]
+                
+                if val != "" and val is not None:
+                    try:
+                        float_val = float(val)
+                        if float_val > 0:
+                            return str(float_val)
+                    except (ValueError, TypeError):
+                        pass
+        except Exception as e:
+            print(f"Ошибка при получении нормы ТЭР: {e}")
+            
+        return ""
+            
+        date_obj = self.gas_month_cal.get_date()
+        if date_obj:
+            coeff = self.get_gas_coefficient_for_date(date_obj)
+            self.gas_coef_entry.delete(0, tk.END)
+            if coeff: 
+                self.gas_coef_entry.insert(0, coeff)
+
     def refresh_gas_diff(self):
         if hasattr(self, 'gas_selected_date') and self.gas_selected_date:
             selected = self.gas_tree.selection()
@@ -181,11 +212,6 @@ class GasPageMixin:
                         self.gas_selected_date = current_date
                         self.gas_edit_btn.config(state=tk.NORMAL)
                         self.show_gas_diff(current_date, values)
-                        try:
-                            dt = datetime.strptime(current_date, '%d.%m.%Y')
-                            self.gas_month_cal.set_date(dt)
-                        except Exception:
-                            pass
                         break
             else:
                 self.gas_selected_date = None
@@ -198,8 +224,6 @@ class GasPageMixin:
 
             if not self.gas_editing:
                 self.gas_reading_entry.delete(0, tk.END)
-                self.gas_coef_entry.delete(0, tk.END)
-                self.gas_coef_entry.insert(0, "0.185")
 
         except Exception as e:
             print(f"Ошибка загрузки газа: {e}")
@@ -215,7 +239,6 @@ class GasPageMixin:
 
         try:
             dt = datetime.strptime(date_display, '%d.%m.%Y')
-            self.gas_month_cal.set_date(dt)
             date_str = dt.strftime('%Y-%m-%d')
         except Exception:
             date_str = ''
@@ -259,25 +282,17 @@ class GasPageMixin:
 
         self.show_gas_diff(date_display, values)
 
+        # ДОБАВЛЕНО: Принудительно обновляем дату в календаре при клике на строку
+        try:
+            dt = datetime.strptime(date_display, '%d.%m.%Y')
+            self.gas_month_cal.set_date(dt)
+        except Exception:
+            pass
+
         if self.gas_editing:
             self.gas_reading_entry.delete(0, tk.END)
             if values[1] != "—":
                 self.gas_reading_entry.insert(0, values[1])
-            try:
-                dt = datetime.strptime(date_display, '%d.%m.%Y')
-                date_str = dt.strftime('%Y-%m-%d')
-            except Exception:
-                date_str = ''
-            conn = sqlite3.connect(self.db_path)
-            c = conn.cursor()
-            c.execute("SELECT coefficient FROM gas WHERE date = ?", (date_str,))
-            res = c.fetchone()
-            conn.close()
-            self.gas_coef_entry.delete(0, tk.END)
-            if res:
-                self.gas_coef_entry.insert(0, str(res[0]))
-            else:
-                self.gas_coef_entry.insert(0, "0.185")
 
     def cancel_gas_edit(self):
         self.gas_editing = False
@@ -285,9 +300,7 @@ class GasPageMixin:
         self.gas_add_btn.config(text="Добавить")
         self.gas_cancel_btn.config(text="Очистить")
         self.gas_reading_entry.delete(0, tk.END)
-        self.gas_coef_entry.delete(0, tk.END)
-        self.gas_coef_entry.insert(0, "0.185")
-        self.gas_month_cal.set_date(datetime.now())
+        self.gas_month_cal.set_date(datetime.now()) 
         self.gas_tree.selection_remove(self.gas_tree.selection())
         self.gas_selected_date = None
         self.clear_gas_diff()
@@ -310,15 +323,23 @@ class GasPageMixin:
 
         try:
             reading = get_float_or_none(self.gas_reading_entry.get())
-            coefficient = get_float_or_none(self.gas_coef_entry.get())
-            if coefficient is None or coefficient == 0:
-                coefficient = 0.185
         except ValueError as e:
             messagebox.showerror("Ошибка", str(e))
             return
 
+        # Проверка наличия коэффициента в настройках
+        coeff_str = self.get_gas_coefficient_for_date(selected_date)
+        if not coeff_str:
+            messagebox.showerror("Ошибка", "Коэффициент пересчета (Гкал) не задан в настройках для выбранного периода.\nПожалуйста, добавьте его в Настройках.", parent=self.root)
+            return
+        coefficient = float(coeff_str)
+
         tut = (reading * 1.15) / 1000 if reading is not None else None
-        gkal = (tut / coefficient) if tut is not None else None
+        
+        if coefficient is not None and coefficient > 0 and tut is not None:
+            gkal = tut / coefficient
+        else:
+            gkal = None
 
         conn = sqlite3.connect(self.db_path)
         c = conn.cursor()
@@ -343,11 +364,9 @@ class GasPageMixin:
         self.gas_add_btn.config(text="Добавить")
         self.gas_cancel_btn.config(text="Очистить")
         self.gas_reading_entry.delete(0, tk.END)
-        self.gas_coef_entry.delete(0, tk.END)
-        self.gas_coef_entry.insert(0, "0.185")
-        self.gas_month_cal.set_date(datetime.now())
+        self.gas_month_cal.set_date(datetime.now()) 
         self.load_gas_data()
-        messagebox.showinfo("Успех", f"Данные за {date_str} сохранены.")
+        self.show_success_dialog("Успех", f"Данные за {date_str} сохранены.")
 
     def edit_gas_record(self):
         if not self.gas_selected_date:
@@ -359,6 +378,9 @@ class GasPageMixin:
         item = selected[0]
         values = self.gas_tree.item(item, 'values')
         date_display = values[0]
+        
+        self.gas_editing = True
+        
         try:
             dt = datetime.strptime(date_display, '%d.%m.%Y')
             self.gas_month_cal.set_date(dt)
@@ -370,18 +392,6 @@ class GasPageMixin:
         if values[1] != "—":
             self.gas_reading_entry.insert(0, values[1])
 
-        conn = sqlite3.connect(self.db_path)
-        c = conn.cursor()
-        c.execute("SELECT coefficient FROM gas WHERE date = ?", (date_str,))
-        res = c.fetchone()
-        conn.close()
-        self.gas_coef_entry.delete(0, tk.END)
-        if res and res[0]:
-            self.gas_coef_entry.insert(0, str(res[0]))
-        else:
-            self.gas_coef_entry.insert(0, "0.185")
-
-        self.gas_editing = True
         self.gas_add_btn.config(text="Обновить")
         self.gas_cancel_btn.config(text="Отмена")
 
@@ -404,4 +414,4 @@ class GasPageMixin:
             conn.commit()
             conn.close()
             self.load_gas_data()
-            messagebox.showinfo("Успех", "Запись удалена.")
+            self.show_success_dialog("Успех", "Запись удалена.")

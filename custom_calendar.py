@@ -8,8 +8,9 @@ from resource import resource_path
 
 
 class CustomCalendar(ttk.Frame):
-    def __init__(self, parent, **kwargs):
+    def __init__(self, parent, on_date_change=None, **kwargs):
         super().__init__(parent)
+        self.on_date_change = on_date_change
         self.date_var = tk.StringVar()
         self.entry = ttk.Entry(self, textvariable=self.date_var, state='readonly', width=12)
         self.entry.pack(side=tk.LEFT, padx=(0, 15))
@@ -43,6 +44,9 @@ class CustomCalendar(ttk.Frame):
         else:
             self._date = None
             self.date_var.set('')
+            
+        if self.on_date_change:
+            self.on_date_change()
 
     def get_date(self):
         return self._date
@@ -72,6 +76,9 @@ class CustomCalendar(ttk.Frame):
             self._date = cal.selection_get()
             self.date_var.set(self._date.strftime('%d.%m.%Y'))
             self._top.destroy()
+            
+            if self.on_date_change:
+                self.on_date_change()
 
         cal.bind('<<CalendarSelected>>', lambda e: set_date_and_close())
         self._top.bind("<FocusOut>", lambda e: self._top.destroy())

@@ -5,7 +5,7 @@ a = Analysis(
     ['main.py'],
     pathex=[],
     binaries=[],
-    datas=[('ico', 'ico')],
+    datas=[('ico', 'ico'), ('version.json', '.')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

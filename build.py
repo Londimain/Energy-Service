@@ -81,6 +81,7 @@ def build():
         '--name', 'EnergyReport',
         '--icon', 'ico/appEnergy.ico',
         '--add-data', 'ico;ico',
+        '--add-data', 'version.json;.',
         '--version-file', 'version_info.txt',
         'main.py',
     ]

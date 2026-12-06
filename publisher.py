@@ -6,6 +6,7 @@ import json
 import shutil
 import re
 import glob
+import datetime
 import tkinter as tk
 from tkinter import filedialog, messagebox
 
@@ -29,6 +30,7 @@ def get_icon_path():
             icon_path = os.path.join(BASE_DIR, "appEnergy.ico")
     return icon_path
 
+
 class PublisherApp:
     def __init__(self, root):
         self.root = root
@@ -36,12 +38,13 @@ class PublisherApp:
         
         # --- ЦЕНТРИРОВАНИЕ ОКНА ---
         window_width = 600
-        window_height = 520
+        window_height = 530
         screen_width = root.winfo_screenwidth()
         screen_height = root.winfo_screenheight()
         center_x = int(screen_width / 2 - window_width / 2)
         center_y = int(screen_height / 2 - window_height / 2)
-        if center_y < 0: center_y = 0
+        if center_y < 0:
+            center_y = 0
         self.root.geometry(f'{window_width}x{window_height}+{center_x}+{center_y}')
         self.root.resizable(False, False)
 
@@ -90,26 +93,66 @@ class PublisherApp:
             print("Ошибка сохранения конфига:", e)
 
     def _build_ui(self):
+        # Чтение текущей версии для автоинкремента
+        current_version = "1.0.0"
+        local_json = os.path.join(BASE_DIR, "version.json")
+        if os.path.exists(local_json):
+            try:
+                with open(local_json, 'r', encoding='utf-8') as f:
+                    vdata = json.load(f)
+                if vdata.get('latest_version'):
+                    current_version = vdata['latest_version']
+            except Exception:
+                pass
+
+        next_version = current_version
+        try:
+            parts = current_version.split('.')
+            if len(parts) == 3:
+                v1, v2, v3 = int(parts[0]), int(parts[1]), int(parts[2])
+                next_version = f"{v1}.{v2}.{v3 + 1}"
+        except Exception:
+            pass
+
         # --- Блок 1: Обновление версии ---
         frame1 = tk.LabelFrame(self.root, text=" Шаг 1: Обновление локальных файлов ", padx=10, pady=10)
         frame1.pack(fill="x", padx=10, pady=10)
 
-        tk.Label(frame1, text="Новая версия (например, 1.0.1):").pack(anchor="w")
-        self.ver_entry = tk.Entry(frame1, width=20, font=("Arial", 12))
-        self.ver_entry.pack(anchor="w", pady=5)
+        top_row = tk.Frame(frame1)
+        top_row.pack(fill="x", pady=5)
+        tk.Label(top_row, text=f"Текущая: {current_version}").pack(side="left")
+        tk.Label(top_row, text="  |  Новая:", font=("Arial", 10, "bold")).pack(side="left")
         
-        # Автозаполнение текущей версией из version.py
-        current_ver = "1.0.0"
-        try:
-            with open(os.path.join(BASE_DIR, "version.py"), 'r', encoding='utf-8') as f:
-                match = re.search(r'VERSION\s*=\s*"(.*?)"', f.read())
-                if match:
-                    current_ver = match.group(1)
-        except Exception:
-            pass
-        self.ver_entry.insert(0, current_ver)
+        self.ver_entry = tk.Entry(top_row, width=15, font=("Arial", 12))
+        self.ver_entry.pack(side="left", padx=5)
+        self.ver_entry.insert(0, next_version)
 
-        btn_update = tk.Button(frame1, text="Обновить файлы (version.py, .iss, .txt, .json)", bg="#4CAF50", fg="white", font=("Arial", 10, "bold"), command=self.update_version_files)
+        # Поле "Что нового" в Шаге 1
+        tk.Label(frame1, text="Что нового (Release Notes):").pack(anchor="w", pady=(10, 0))
+        self.notes_text = tk.Text(frame1, height=9, width=60, font=("Arial", 10))
+        self.notes_text.pack(fill="x", pady=5)
+        
+        # Автозагрузка текста из локального version.json
+        # Поле "Что нового" изначально пустое
+
+        # Кнопка вставки шаблона
+        template_btn = tk.Button(
+            frame1, 
+            text="Вставить шаблон", 
+            command=self.insert_template,
+            font=("Arial", 9, "bold"), 
+            bg="#3A0566",
+            fg="white",
+            activebackground="#55257C",
+            activeforeground="white",
+            justify="center"
+        )
+        template_btn.pack(fill="x", pady=(0, 5))
+
+        btn_update = tk.Button(
+            frame1, text="Обновить файлы (version.py, .iss, .txt, .json)",
+            bg="#4CAF50", fg="white", font=("Arial", 10, "bold"),
+            command=self.update_version_files)
         btn_update.pack(fill="x", pady=5)
 
         # --- Блок 2: Публикация ---
@@ -127,35 +170,26 @@ class PublisherApp:
         btn_browse = tk.Button(path_frame, text="Обзор...", command=self.browse_folder)
         btn_browse.pack(side="left", padx=(5, 0))
 
-        tk.Label(frame2, text="Что нового (Release Notes):").pack(anchor="w", pady=(10, 0))
-        self.notes_text = tk.Text(frame2, height=4, width=60, font=("Arial", 10))
-        self.notes_text.pack(fill="x", pady=5)
-        
-        # --- АВТОЗАГРУЗКА ТЕКСТА ИЗ ЛОКАЛЬНОГО version.json ---
-        default_notes = "- Исправлены ошибки\n- Улучшена стабильность"
-        try:
-            local_json = os.path.join(BASE_DIR, "version.json")
-            if os.path.exists(local_json):
-                with open(local_json, 'r', encoding='utf-8') as f:
-                    vdata = json.load(f)
-                    if vdata.get('release_notes'):
-                        raw_notes = vdata['release_notes']
-                        raw_notes = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f]', '', raw_notes)
-                        raw_notes = re.sub(r'[^\S\r\n]', ' ', raw_notes)
-                        raw_notes = raw_notes.replace('\r\n', '\n').replace('\r', '\n')
-                        raw_notes = re.sub(r' +', ' ', raw_notes)
-                        default_notes = raw_notes
-        except Exception:
-            pass
-            
-        self.notes_text.insert("1.0", default_notes)
-
-        btn_publish = tk.Button(frame2, text="Скопировать установщик и обновить version.json в сети", bg="#2196F3", fg="white", font=("Arial", 10, "bold"), command=self.publish_release)
+        btn_publish = tk.Button(
+            frame2, text="Скопировать установщик и обновить version.json в сети",
+            bg="#2196F3", fg="white", font=("Arial", 10, "bold"),
+            command=self.publish_release)
         btn_publish.pack(fill="x", pady=5)
 
         # --- Статус бар ---
         self.status_lbl = tk.Label(self.root, text="Готов к работе", fg="gray")
         self.status_lbl.pack(side="bottom", pady=5)
+
+    def insert_template(self):
+        template = (
+            "• Поле «Коэффициент» убрано с вкладки «Газ».\n"
+            "• Коэффициент теперь автоматически берется из настроек ТЭР.\n"
+            "• Добавлена проверка наличия коэффициента перед сохранением.\n"
+            "• Окно успешного сохранения теперь появляется по центру программы.\n"
+            "• Исправлены мелкие недочёты в интерфейсе."
+        )
+        self.notes_text.delete("1.0", tk.END)
+        self.notes_text.insert("1.0", template)
 
     def browse_folder(self):
         folder = filedialog.askdirectory(title="Выберите сетевую папку для обновлений")
@@ -167,7 +201,7 @@ class PublisherApp:
     def update_version_files(self):
         version = self.ver_entry.get().strip()
         if not re.match(r'^\d+\.\d+\.\d+$', version):
-            messagebox.showerror("Ошибка", "Неверный формат версии. Ожидается X.Y.Z (например, 1.0.1)")
+            messagebox.showerror("Ошибка", "Неверный формат версии. Ожидается X.Y.Z (например, 1.0.2)")
             return
 
         v_parts = version.split('.')
@@ -214,8 +248,14 @@ class PublisherApp:
             clean_ver = f"{v1}.{v2}.{v3}"
             content = re.sub(r'filevers=\(.*?\)', f'filevers={v_tuple}', content)
             content = re.sub(r'prodvers=\(.*?\)', f'prodvers={v_tuple}', content)
-            content = re.sub(r"StringStruct\('FileVersion', '.*?'\)", f"StringStruct('FileVersion', '{clean_ver}.0')", content)
-            content = re.sub(r"StringStruct\('ProductVersion', '.*?'\)", f"StringStruct('ProductVersion', '{clean_ver}.0')", content)
+            content = re.sub(
+                r"StringStruct\(u?'FileVersion',\s*u?'[^']*'\)",
+                f"StringStruct(u'FileVersion', u'{clean_ver}.0')",
+                content)
+            content = re.sub(
+                r"StringStruct\(u?'ProductVersion',\s*u?'[^']*'\)",
+                f"StringStruct(u'ProductVersion', u'{clean_ver}.0')",
+                content)
             with open(path_txt, 'w', encoding='utf-8') as f:
                 f.write(content)
             files_updated += 1
@@ -228,32 +268,50 @@ class PublisherApp:
             if os.path.exists(path_json):
                 with open(path_json, 'r', encoding='utf-8') as f:
                     vdata = json.load(f)
-                
-                vdata['latest_version'] = version
-                
-                if 'download_url' in vdata and vdata['download_url']:
-                    vdata['download_url'] = re.sub(r'v\d+\.\d+\.\d+\.exe', f'v{version}.exe', vdata['download_url'])
-                else:
-                    vdata['download_url'] = f"EnergyReport_Setup_v{version}.exe"
-
-                with open(path_json, 'w', encoding='utf-8') as f:
-                    json.dump(vdata, f, ensure_ascii=False, indent=4)
-                files_updated += 1
             else:
-                vdata = {
-                    "latest_version": version,
-                    "download_url": f"EnergyReport_Setup_v{version}.exe",
-                    "release_notes": "- Исправлены ошибки\n- Улучшена стабильность"
-                }
-                with open(path_json, 'w', encoding='utf-8') as f:
-                    json.dump(vdata, f, ensure_ascii=False, indent=4)
-                files_updated += 1
+                vdata = {}
+
+            vdata['latest_version'] = version
+
+            raw_notes = self.notes_text.get("1.0", "end-1c").strip()
+            if raw_notes:
+                notes = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f]', '', raw_notes)
+                notes = re.sub(r'[^\S\r\n]', ' ', notes)
+                notes = notes.replace('\r\n', '\n').replace('\r', '\n')
+                notes = re.sub(r' +', ' ', notes)
+                vdata['release_notes'] = notes
+
+            if 'download_url' in vdata and vdata['download_url']:
+                vdata['download_url'] = re.sub(r'v\d+\.\d+\.\d+\.exe', f'v{version}.exe', vdata['download_url'])
+            else:
+                vdata['download_url'] = f"EnergyReport_Setup_v{version}.exe"
+
+            # --- ЛОГИКА ИСТОРИИ ОБНОВЛЕНИЙ ---
+            existing_history = vdata.get("history", [])
+            if not isinstance(existing_history, list):
+                existing_history = []
+            
+            existing_history = [h for h in existing_history if h.get("version") != version]
+            
+            existing_history.insert(0, {
+                "version": version,
+                "date": datetime.date.today().strftime("%d.%m.%Y"),
+                "notes": vdata.get('release_notes', '')
+            })
+            vdata['history'] = existing_history
+
+            with open(path_json, 'w', encoding='utf-8') as f:
+                json.dump(vdata, f, ensure_ascii=False, indent=4)
+            files_updated += 1
         except Exception as e:
             errors.append(f"version.json: {e}")
 
         if files_updated == 4:
             self.status_lbl.config(text=f"Все 4 файла обновлены до версии {version}", fg="green")
-            messagebox.showinfo("Успех", f"Все 4 файла успешно обновлены до версии {version}.\nТеперь можете собирать EXE и установщик.")
+            messagebox.showinfo(
+                "Успех", 
+                f"Все 4 файла успешно обновлены до версии {version}.\n"
+                "Теперь можете собирать EXE и установщик.")
         else:
             self.status_lbl.config(text="Ошибка при обновлении", fg="red")
             messagebox.showerror("Ошибка", "Не удалось обновить некоторые файлы:\n" + "\n".join(errors))
@@ -261,6 +319,16 @@ class PublisherApp:
     def publish_release(self):
         version = self.ver_entry.get().strip()
         net_path = self.network_path.get().strip()
+
+        raw_notes = self.notes_text.get("1.0", "end-1c").strip()
+        if not raw_notes:
+            if not messagebox.askyesno(
+                "Пустые Release Notes",
+                "Поле «Что нового» пустое.\n\n"
+                "Пользователи увидят окно обновления без описания изменений.\n"
+                "Рекомендуется заполнить поле.\n\n"
+                "Опубликовать как есть?"):
+                return
 
         if not net_path:
             messagebox.showwarning("Внимание", "Выберите сетевую папку (Шаг 2)!")
@@ -275,7 +343,10 @@ class PublisherApp:
         installer_src = os.path.join(local_installer_dir, installer_name)
 
         if not os.path.exists(installer_src):
-            messagebox.showerror("Ошибка", f"Установщик не найден:\n{installer_src}\n\nСначала соберите его в Inno Setup.")
+            messagebox.showerror(
+                "Ошибка", 
+                f"Установщик не найден:\n{installer_src}\n\n"
+                "Сначала соберите его в Inno Setup.")
             return
 
         try:
@@ -291,8 +362,7 @@ class PublisherApp:
 
             # 2. Удаление старых версий установщика В СЕТИ
             net_deleted = []
-            old_installers = glob.glob(os.path.join(net_path, "EnergyReport_Setup_v*.exe"))
-            for old_file in old_installers:
+            for old_file in glob.glob(os.path.join(net_path, "EnergyReport_Setup_v*.exe")):
                 if os.path.basename(old_file) != installer_name:
                     try:
                         os.remove(old_file)
@@ -303,8 +373,7 @@ class PublisherApp:
             # 3. Удаление старых версий установщика ЛОКАЛЬНО
             local_deleted = []
             if os.path.isdir(local_installer_dir):
-                local_installers = glob.glob(os.path.join(local_installer_dir, "EnergyReport_Setup_v*.exe"))
-                for old_file in local_installers:
+                for old_file in glob.glob(os.path.join(local_installer_dir, "EnergyReport_Setup_v*.exe")):
                     if os.path.basename(old_file) != installer_name:
                         try:
                             os.remove(old_file)
@@ -316,23 +385,55 @@ class PublisherApp:
             self.root.update()
 
             # 4. Создаем version.json
-            notes = self.notes_text.get("1.0", "end-1c").strip()
-            
+            notes = raw_notes
             notes = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f]', '', notes)
             notes = re.sub(r'[^\S\r\n]', ' ', notes)
             notes = notes.replace('\r\n', '\n').replace('\r', '\n')
             notes = re.sub(r' +', ' ', notes)
-            
-            download_url = os.path.join(net_path, installer_name)
-            
+
+            download_url = installer_name
+            json_path = os.path.join(net_path, "version.json")
+
+            # --- ЛОГИКА ИСТОРИИ ОБНОВЛЕНИЙ В СЕТИ ---
+            existing_history = []
+            if os.path.exists(json_path):
+                try:
+                    with open(json_path, 'r', encoding='utf-8') as f:
+                        old_data = json.load(f)
+                    if isinstance(old_data.get("history"), list):
+                        existing_history = old_data["history"]
+                    elif "latest_version" in old_data:
+                        existing_history.append({
+                            "version": old_data["latest_version"],
+                            "date": "Ранее",
+                            "notes": old_data.get("release_notes", "")
+                        })
+                except Exception:
+                    pass
+
+            if not existing_history:
+                local_json = os.path.join(BASE_DIR, "version.json")
+                if os.path.exists(local_json):
+                    try:
+                        with open(local_json, 'r', encoding='utf-8') as f:
+                            existing_history = json.load(f).get("history", []) or []
+                    except Exception:
+                        pass
+
+            existing_history = [h for h in existing_history if h.get("version") != version]
+            existing_history.insert(0, {
+                "version": version,
+                "date": datetime.date.today().strftime("%d.%m.%Y"),
+                "notes": notes
+            })
+
             version_data = {
                 "latest_version": version,
                 "download_url": download_url,
-                "release_notes": notes
+                "release_notes": notes,
+                "history": existing_history
             }
 
-            json_path = os.path.join(net_path, "version.json")
-            
             if os.path.exists(json_path):
                 try:
                     os.remove(json_path) 
@@ -341,6 +442,14 @@ class PublisherApp:
 
             with open(json_path, 'w', encoding='utf-8') as f:
                 json.dump(version_data, f, ensure_ascii=False, indent=4)
+
+            # --- Синхронизируем локальный version.json ---
+            local_json_path = os.path.join(BASE_DIR, "version.json")
+            try:
+                with open(local_json_path, 'w', encoding='utf-8') as f:
+                    json.dump(version_data, f, ensure_ascii=False, indent=4)
+            except Exception as e:
+                print(f"Не удалось обновить локальный version.json: {e}")
 
             self.status_lbl.config(text=f"Успешно опубликовано v{version}", fg="green")
             
