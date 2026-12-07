@@ -5,7 +5,7 @@ def init_db(db_path):
     try:
         conn = sqlite3.connect(db_path)
         c = conn.cursor()
-        
+
         # 1. СНАЧАЛА СОЗДАЕМ ТАБЛИЦЫ, ЕСЛИ ИХ НЕТ
         c.execute('''CREATE TABLE IF NOT EXISTS electricity (
                         date TEXT PRIMARY KEY,
@@ -24,6 +24,14 @@ def init_db(db_path):
                         coefficient REAL DEFAULT 0.185,
                         tut REAL,
                         gkal REAL
+                     )''')
+        # Нормы ТЭР хранятся в общей БД, чтобы быть доступными всем пользователям сети
+        c.execute('''CREATE TABLE IF NOT EXISTS ter_norms (
+                        year TEXT PRIMARY KEY,
+                        q1 REAL,
+                        q2 REAL,
+                        q3 REAL,
+                        q4 REAL
                      )''')
         conn.commit()
 
@@ -45,7 +53,7 @@ def init_db(db_path):
             if 'month' in columns:
                 print(f"Миграция таблицы {table}: month -> date")
                 c.execute(f"ALTER TABLE {table} RENAME TO {table}_old")
-                
+
                 # Пересоздаем таблицу
                 if table == 'electricity':
                     c.execute('''CREATE TABLE electricity (
@@ -75,7 +83,7 @@ def init_db(db_path):
                                  )''')
                     c.execute('''INSERT INTO gas (date, reading, coefficient)
                                  SELECT month || '-01', reading, 0.185 FROM gas_old''')
-                
+
                 c.execute(f"DROP TABLE {table}_old")
                 conn.commit()
                 print(f"Миграция {table} завершена.")

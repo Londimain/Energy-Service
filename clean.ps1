@@ -11,13 +11,13 @@ foreach ($t in $targets) {
 }
 
 # 1.5. Артефакты сборки публикатора
-$publisher_artifacts = @('EnergyPublisher.spec', 'EnergyPublisher.exe')
-foreach ($f in $publisher_artifacts) {
-    if (Test-Path $f) {
-        Remove-Item -Force $f
-        Write-Host "Removed: $f" -ForegroundColor Yellow
-    }
-}
+#$publisher_artifacts = @('EnergyPublisher.spec', 'EnergyPublisher.exe')
+#foreach ($f in $publisher_artifacts) {
+#    if (Test-Path $f) {
+#        Remove-Item -Force $f
+#        Write-Host "Removed: $f" -ForegroundColor Yellow
+#    }
+#}
 
 # 2. Кеши Python (__pycache__ и скомпилированные файлы)
 Get-ChildItem -Path . -Directory -Filter '__pycache__' -Recurse |

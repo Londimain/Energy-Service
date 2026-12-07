@@ -28,29 +28,29 @@ class ExitDialog:
         set_app_icon(self.top)
         self.top.grab_set()
         self.result = False
-        
+
         self.top.update_idletasks()
         x = (self.top.winfo_screenwidth() // 2) - (380 // 2)
         y = (self.top.winfo_screenheight() // 2) - (150 // 2)
         self.top.geometry(f'+{x}+{y}')
-        
-        tk.Label(self.top, text="Вы уверены, что хотите выйти из программы?", 
+
+        tk.Label(self.top, text="Вы уверены, что хотите выйти из программы?",
                  bg='#2b2b2b', fg='#ffffff', font=('Segoe UI', 11)).pack(pady=(30, 20))
-                 
+
         btn_frame = ttk.Frame(self.top, style='TFrame')
         btn_frame.pack(fill=tk.X, padx=40)
         btn_frame.columnconfigure(0, weight=1, uniform="btn")
         btn_frame.columnconfigure(1, weight=1, uniform="btn")
-        
+
         ttk.Button(btn_frame, text="Да", style='Action.TButton', command=self.yes).grid(row=0, column=0, padx=(0, 10), sticky="ew", ipady=2)
         ttk.Button(btn_frame, text="Нет", style='Action.TButton', command=self.no).grid(row=0, column=1, padx=(10, 0), sticky="ew", ipady=2)
-        
+
         self.top.protocol("WM_DELETE_WINDOW", self.no)
-        
+
     def yes(self):
         self.result = True
         self.top.destroy()
-        
+
     def no(self):
         self.result = False
         self.top.destroy()
@@ -116,6 +116,9 @@ class EnergyApp(ElectricityPageMixin, WaterPageMixin, GasPageMixin):
         self.update_thread = threading.Thread(target=self.auto_update, daemon=True)
         self.update_thread.start()
 
+        # Автоматическая проверка обновлений при запуске (через 1 секунду после старта)
+        self.root.after(1000, lambda: self.check_updates(silent=True))
+
         self.root.protocol("WM_DELETE_WINDOW", self.on_closing)
 
     def create_navigation(self):
@@ -123,7 +126,6 @@ class EnergyApp(ElectricityPageMixin, WaterPageMixin, GasPageMixin):
         nav_frame.pack(fill=tk.X, padx=3, pady=(15, 5))
 
         # --- 1. СНАЧАЛА ПАКУЕМ КНОПКИ СПРАВА ---
-        # Это зарезервирует их ширину, и заголовок не сможет их сдвинуть
         btn_frame = ttk.Frame(nav_frame, style='TFrame')
         btn_frame.pack(side=tk.RIGHT, padx=(10, 20), pady=5)
 
@@ -134,11 +136,11 @@ class EnergyApp(ElectricityPageMixin, WaterPageMixin, GasPageMixin):
             ('Настройки', None, 'settings'),
             ('О программе', None, 'about')
         ]
-        
+
         self.nav_buttons = {}
         for text, page, icon_key in buttons:
             if page:
-                btn = ttk.Button(btn_frame, text=f" {text}", style='Nav.TButton', 
+                btn = ttk.Button(btn_frame, text=f" {text}", style='Nav.TButton',
                                  command=lambda p=page: self.show_page(p))
                 if self.icons.get(icon_key):
                     btn.config(image=self.icons[icon_key], compound=tk.LEFT)
@@ -148,17 +150,15 @@ class EnergyApp(ElectricityPageMixin, WaterPageMixin, GasPageMixin):
                 btn = ttk.Button(btn_frame, text=f" {text}", style='Nav.TButton', command=cmd)
                 if self.icons.get(icon_key):
                     btn.config(image=self.icons[icon_key], compound=tk.LEFT)
-            
-            # Упаковываем кнопки слева внутри правого фрейма
+
             btn.pack(side=tk.LEFT, padx=3, ipady=2)
-            
+
         self.set_active_button('electricity')
 
         # --- 2. ТЕПЕРЬ ПАКУЕМ ЗАГОЛОВОК СЛЕВА ---
-        # Он займет всё оставшееся пространство
         title_font_size = 14 if self.screen_width < 1024 else 16
         flash_icon = self.icons.get('flash')
-        
+
         if flash_icon:
             title = ttk.Label(nav_frame, text=" ЭНЕРГОСЛУЖБА", image=flash_icon, compound=tk.LEFT, font=('Segoe UI', title_font_size, 'bold'))
         else:
@@ -169,23 +169,23 @@ class EnergyApp(ElectricityPageMixin, WaterPageMixin, GasPageMixin):
     def create_status_bar(self):
         self.status_bar = ttk.Frame(self.main_container, style='TFrame')
         self.status_bar.pack(side=tk.BOTTOM, fill=tk.X, padx=15, pady=5)
-        
+
         self.db_canvas = tk.Canvas(self.status_bar, width=14, height=14, bg='#2b2b2b', highlightthickness=0)
         self.db_canvas.pack(side=tk.LEFT, padx=(0, 5), pady=2)
         self.db_circle = self.db_canvas.create_oval(2, 2, 12, 12, fill="#00ff88", outline="#ffffff", width=1)
-        
+
         self.db_lbl1 = tk.Label(self.status_bar, text="База: ", fg="#ffffff", bg='#2b2b2b', font=('Segoe UI', 9))
         self.db_lbl1.pack(side=tk.LEFT)
-        
+
         self.db_lbl2 = tk.Label(self.status_bar, text="", bg='#2b2b2b', font=('Segoe UI', 9, 'bold'))
         self.db_lbl2.pack(side=tk.LEFT)
-        
+
         self.update_db_status()
 
     def update_db_status(self):
         is_local = self.db_path == 'Energy.db' or \
                    os.path.dirname(os.path.abspath(self.db_path)) == os.path.dirname(os.path.abspath(__file__))
-        
+
         if is_local:
             self.db_canvas.itemconfig(self.db_circle, fill="#00ff88")
             self.db_lbl2.config(text="Локальная", fg="#00ff88")
@@ -200,19 +200,61 @@ class EnergyApp(ElectricityPageMixin, WaterPageMixin, GasPageMixin):
                 cfg = load_config()
                 cfg['db_path'] = new_path
                 save_config(cfg)
-                
+
                 init_db(self.db_path)
                 self.update_db_status()
-                
-                for name, page in self.pages.items():
-                    if page.winfo_ismapped():
-                        self.load_page_data(name)
-                        break
-                        
+
+            # Пересчитываем газ по актуальным нормам ТЭР из БД
+            self.recalculate_gas_records()
+
+            # Перезагружаем активную страницу (нормы могли измениться)
+            for name, page in self.pages.items():
+                if page.winfo_ismapped():
+                    self.load_page_data(name)
+                    break
+
         SettingsWindow(self.root, self.db_path, on_save)
 
+    def recalculate_gas_records(self):
+        """Пересчитывает coefficient/tut/gkal для всех записей газа по текущим нормам ТЭР из БД.
+        Если норма для года/квартала не задана — расчётные поля очищаются (отображается «—»)."""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            c = conn.cursor()
+            c.execute("SELECT date, reading FROM gas")
+            rows = c.fetchall()
+            for date_str, reading in rows:
+                try:
+                    dt = datetime.strptime(date_str, '%Y-%m-%d')
+                except Exception:
+                    continue
+                quarter = (dt.month - 1) // 3 + 1
+                year_str = str(dt.year)
+                c.execute(f"SELECT q{quarter} FROM ter_norms WHERE year = ?", (year_str,))
+                norm_row = c.fetchone()
+
+                if not norm_row or norm_row[0] is None or float(norm_row[0]) <= 0:
+                    # Норма не задана — обнуляем расчётные поля, чтобы было видно, где её нет
+                    c.execute("UPDATE gas SET coefficient = NULL, tut = NULL, gkal = NULL WHERE date = ?",
+                              (date_str,))
+                    continue
+
+                coefficient = float(norm_row[0])
+                if reading is None:
+                    tut = None
+                    gkal = None
+                else:
+                    tut = (reading * 1.15) / 1000
+                    gkal = tut / coefficient
+                c.execute("UPDATE gas SET coefficient = ?, tut = ?, gkal = ? WHERE date = ?",
+                          (coefficient, tut, gkal, date_str))
+            conn.commit()
+            conn.close()
+        except Exception as e:
+            print(f"Ошибка пересчёта газа: {e}")
+
     def open_about(self):
-        AboutWindow(self.root)
+        AboutWindow(self.root, self)
 
     def set_active_button(self, active_page):
         for page, btn in self.nav_buttons.items():
@@ -344,27 +386,77 @@ class EnergyApp(ElectricityPageMixin, WaterPageMixin, GasPageMixin):
         set_app_icon(top)
         top.transient(self.root)
         top.grab_set()
-        
+
         top.update_idletasks()
-        
-        # Получаем координаты и размеры главного окна программы
+
         parent_x = self.root.winfo_rootx()
         parent_y = self.root.winfo_rooty()
         parent_w = self.root.winfo_width()
         parent_h = self.root.winfo_height()
-        
-        # Вычисляем позицию для центрирования
+
         x = parent_x + (parent_w // 2) - (380 // 2)
         y = parent_y + (parent_h // 2) - (150 // 2)
-        
+
         top.geometry(f'+{x}+{y}')
-        
+
         tk.Label(top, text=message, bg='#2b2b2b', fg='#ffffff', font=('Segoe UI', 11), wraplength=340).pack(pady=(30, 20), expand=True)
-        
+
         btn = ttk.Button(top, text="OK", style='Action.TButton', command=top.destroy, width=15)
         btn.pack(pady=(0, 20))
-        
+
+        # Ставим фокус на кнопку и привязываем Enter к закрытию окна
+        btn.focus_set()
+        top.bind('<Return>', lambda e: top.destroy())
+
         self.root.wait_window(top)
+
+    def check_updates(self, parent_window=None, silent=False):
+        """Проверяет наличие новой версии в version.json рядом с базой данных."""
+        db_dir = os.path.dirname(os.path.abspath(self.db_path))
+        version_file = os.path.join(db_dir, 'version.json')
+
+        if not os.path.exists(version_file):
+            if not silent and parent_window:
+                messagebox.showinfo("Обновление", "Файл version.json не найден в папке с базой данных.", parent=parent_window)
+            return
+
+        try:
+            with open(version_file, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+        except Exception as e:
+            if not silent and parent_window:
+                messagebox.showerror("Ошибка", f"Не удалось прочитать version.json:\n{e}", parent=parent_window)
+            return
+
+        latest_version = data.get('latest_version', '')
+        download_url = data.get('download_url', '')
+        release_notes = data.get('release_notes', '')
+
+        def parse_ver(v):
+            try:
+                return tuple(int(x) for x in v.split('.'))
+            except Exception:
+                return (0,)
+
+        if parse_ver(latest_version) > parse_ver(VERSION):
+            msg = f"Доступна новая версия: {latest_version}\nВаша версия: {VERSION}\n\nЧто нового:\n{release_notes}\n\nСкачать и установить сейчас?"
+            parent = parent_window if parent_window else self.root
+            
+            if messagebox.askyesno("Доступно обновление", msg, parent=parent):
+                installer_path = os.path.join(db_dir, download_url)
+                if os.path.exists(installer_path):
+                    try:
+                        import subprocess
+                        subprocess.Popen([installer_path, '/SILENT'])
+                        self.running = False
+                        self.root.destroy()
+                    except Exception as e:
+                        messagebox.showerror("Ошибка", f"Не удалось запустить установщик:\n{e}", parent=parent)
+                else:
+                    messagebox.showerror("Ошибка", f"Файл установщика не найден:\n{installer_path}", parent=parent)
+        else:
+            if not silent and parent_window:
+                messagebox.showinfo("Обновление", f"У вас установлена последняя версия ({VERSION}).", parent=parent_window)
 
     def on_closing(self):
         dialog = ExitDialog(self.root)

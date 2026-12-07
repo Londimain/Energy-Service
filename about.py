@@ -8,14 +8,14 @@ from icons import set_app_icon
 from version import VERSION
 from resource import resource_path
 
-
 class AboutWindow:
-    def __init__(self, parent):
+    def __init__(self, parent, app=None):
         self.top = tk.Toplevel(parent)
         self.top.withdraw() # СКРЫВАЕМ ОКНО ДО ПОЛНОЙ ЗАГРУЗКИ
+        self.app = app
         
         self.top.title("О программе")
-        self.top.geometry("500x480")
+        self.top.geometry("620x480")
         self.top.configure(bg='#2b2b2b')
         self.top.resizable(False, False)
         set_app_icon(self.top)
@@ -32,20 +32,25 @@ class AboutWindow:
         btn_frame = ttk.Frame(self.top, style='TFrame')
         btn_frame.pack(fill=tk.X, side=tk.BOTTOM, padx=20, pady=(10, 20))
         
-        # Настраиваем 3 колонки для 3 кнопок
+        # Настраиваем 4 колонки для 4 кнопок
         btn_frame.columnconfigure(0, weight=1, uniform="btn")
         btn_frame.columnconfigure(1, weight=1, uniform="btn")
         btn_frame.columnconfigure(2, weight=1, uniform="btn")
+        btn_frame.columnconfigure(3, weight=1, uniform="btn")
         
         # Кнопка-переключатель
         self.toggle_btn = ttk.Button(btn_frame, text="История версий", style='Action.TButton', command=self.toggle_view)
         self.toggle_btn.grid(row=0, column=0, padx=(0, 5), sticky="ew", ipady=2)
 
+        # Кнопка проверки обновлений
+        update_btn = ttk.Button(btn_frame, text="Обновления", style='Action.TButton', command=self.check_updates)
+        update_btn.grid(row=0, column=1, padx=5, sticky="ew", ipady=2)
+
         repo_btn = ttk.Button(btn_frame, text="Репозиторий", style='Action.TButton', command=self.open_repo)
-        repo_btn.grid(row=0, column=1, padx=5, sticky="ew", ipady=2)
+        repo_btn.grid(row=0, column=2, padx=5, sticky="ew", ipady=2)
         
         close_btn = ttk.Button(btn_frame, text="Закрыть", style='Action.TButton', command=self.top.destroy)
-        close_btn.grid(row=0, column=2, padx=(5, 0), sticky="ew", ipady=2)
+        close_btn.grid(row=0, column=3, padx=(5, 0), sticky="ew", ipady=2)
 
         # Текстовое поле для контента (с прокруткой, чтобы история влезала)
         text_frame = tk.Frame(self.top, bg='#2b2b2b')
@@ -72,7 +77,7 @@ class AboutWindow:
 
         # Центрируем окно перед показом
         self.top.update_idletasks()
-        x = (self.top.winfo_screenwidth() // 2) - (500 // 2)
+        x = (self.top.winfo_screenwidth() // 2) - (620 // 2)
         y = (self.top.winfo_screenheight() // 2) - (480 // 2)
         self.top.geometry(f'+{x}+{y}')
         
@@ -158,6 +163,13 @@ class AboutWindow:
 
         self.text_widget.config(state=tk.DISABLED)
         self.text_widget.yview_moveto(0) # Прокручиваем в начало
+
+    def check_updates(self):
+        if self.app:
+            self.app.check_updates(parent_window=self.top)
+        else:
+            from tkinter import messagebox
+            messagebox.showinfo("Ошибка", "Функция проверки обновлений недоступна.", parent=self.top)
 
     def open_repo(self):
         webbrowser.open("https://github.com/Londimain/Energy-Service")
